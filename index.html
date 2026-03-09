@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AdmireBiz Accounting</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app-bg"></div>
+  <main class="app-shell">
+    <section id="authView" class="auth-layout">
+      <div class="brand-panel glass">
+        <h1>AdmireBiz</h1>
+        <p>Modern accounting demo for upload, bulk import/export, and automatic cashflow visibility.</p>
+        <div class="chip-row">
+          <span>Excel Upload</span>
+          <span>Bulk Import/Export</span>
+          <span>Pay In / Pay Out</span>
+        </div>
+      </div>
+      <div class="auth-card glass">
+        <div class="auth-tabs">
+          <button id="showLoginBtn" class="tab-btn active">Login</button>
+          <button id="showSignupBtn" class="tab-btn">Sign Up</button>
+        </div>
+        <form id="loginForm" class="auth-form">
+          <h2>Welcome Back</h2>
+          <label>Email</label>
+          <input type="email" id="loginEmail" placeholder="you@company.com" required>
+          <label>Password</label>
+          <input type="password" id="loginPassword" placeholder="••••••••" required>
+          <button type="submit" class="primary-btn">Login</button>
+        </form>
+        <form id="signupForm" class="auth-form hidden">
+          <h2>Create Account</h2>
+          <label>Full Name</label>
+          <input type="text" id="signupName" placeholder="Your name" required>
+          <label>Email</label>
+          <input type="email" id="signupEmail" placeholder="you@company.com" required>
+          <label>Password</label>
+          <input type="password" id="signupPassword" placeholder="Create password" required>
+          <button type="submit" class="primary-btn">Sign Up</button>
+        </form>
+      </div>
+    </section>
+
+    <section id="dashboardView" class="hidden">
+      <header class="topbar glass">
+        <div>
+          <h2>Accounting Dashboard</h2>
+          <p>Upload any Excel and map values automatically.</p>
+        </div>
+        <button id="logoutBtn" class="outline-btn">Logout</button>
+      </header>
+
+      <section class="uploader glass">
+        <div class="uploader-header">
+          <h3>Data Import</h3>
+          <p>Supports .xlsx, .xls, .csv</p>
+        </div>
+        <div class="upload-actions">
+          <input id="fileInput" type="file" accept=".xlsx,.xls,.csv" multiple>
+          <button id="sampleDataBtn" class="outline-btn">Load Sample</button>
+          <button id="clearDataBtn" class="outline-btn">Clear</button>
+          <button id="exportCsvBtn" class="primary-btn">Export CSV</button>
+          <button id="exportJsonBtn" class="primary-btn">Export JSON</button>
+        </div>
+      </section>
+
+      <section class="kpi-grid">
+        <article class="kpi glass">
+          <h4>Total Records</h4>
+          <p id="totalRecords">0</p>
+        </article>
+        <article class="kpi glass">
+          <h4>Total In</h4>
+          <p id="totalIn">₹0.00</p>
+        </article>
+        <article class="kpi glass">
+          <h4>Total Out</h4>
+          <p id="totalOut">₹0.00</p>
+        </article>
+        <article class="kpi glass">
+          <h4>Net Flow</h4>
+          <p id="netFlow">₹0.00</p>
+        </article>
+      </section>
+
+      <section class="split-grid">
+        <article class="panel glass">
+          <h3>Pay In vs Pay Out</h3>
+          <canvas id="flowChart" height="160"></canvas>
+        </article>
+        <article class="panel glass">
+          <h3>Quick Insights</h3>
+          <ul id="insightsList" class="insights">
+            <li>No data available yet.</li>
+          </ul>
+        </article>
+      </section>
+
+      <section class="table-panel glass">
+        <div class="table-head">
+          <h3>Imported Transactions</h3>
+          <input id="searchInput" type="text" placeholder="Search in imported data...">
+        </div>
+        <div class="table-wrap">
+          <table id="dataTable">
+            <thead id="tableHead"></thead>
+            <tbody id="tableBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
