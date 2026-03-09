@@ -28,23 +28,42 @@ const txForm = document.getElementById("txForm");
 const txDate = document.getElementById("txDate");
 const txDesc = document.getElementById("txDesc");
 const txCat = document.getElementById("txCat");
+const txUser = document.getElementById("txUser");
 const txIn = document.getElementById("txIn");
 const txOut = document.getElementById("txOut");
 const fromDateInput = document.getElementById("fromDateInput");
 const toDateInput = document.getElementById("toDateInput");
 const categorySelect = document.getElementById("categorySelect");
+const userSelect = document.getElementById("userSelect");
 const clearFiltersBtn = document.getElementById("clearFiltersBtn");
+const addUserBtn = document.getElementById("addUserBtn");
+const exportUsersXlsxBtn = document.getElementById("exportUsersXlsxBtn");
+const exportUsersCsvBtn = document.getElementById("exportUsersCsvBtn");
+const exportUsersJsonBtn = document.getElementById("exportUsersJsonBtn");
+const usersHead = document.getElementById("usersHead");
+const usersBody = document.getElementById("usersBody");
+const userModal = document.getElementById("userModal");
+const closeUserBtn = document.getElementById("closeUserBtn");
+const userForm = document.getElementById("userForm");
+const userNameInput = document.getElementById("userName");
+const userEmailInput = document.getElementById("userEmail");
+const userPhoneInput = document.getElementById("userPhone");
+const userAddressInput = document.getElementById("userAddress");
+const userLeaveDateInput = document.getElementById("userLeaveDate");
 
 let allRows = [];
 let filteredRows = [];
 let flowChart = null;
 let monthlyChart = null;
-let filters = { from: null, to: null, category: "" };
+let filters = { from: null, to: null, category: "", userId: "" };
+let users = [];
+let editingUserId = null;
 
 const storageKeys = {
   user: "admirebiz-user",
   session: "admirebiz-session",
-  data: "admirebiz-data"
+  data: "admirebiz-data",
+  users: "admirebiz-users"
 };
 
 const currencyFormatter = new Intl.NumberFormat("en-IN", {
@@ -62,6 +81,14 @@ const candidateKeys = {
   amount: ["amount", "value", "total", "sum", "amt"]
 };
 
+const candidateUserKeys = {
+  name: ["name", "full name", "customer", "client", "employee", "user"],
+  email: ["email", "mail"],
+  phone: ["phone", "mobile", "contact", "phone number"],
+  address: ["address", "addr", "location"],
+  leaveDate: ["leave date", "date of leave", "last day", "termination date"]
+};
+
 const defaultRows = [
   { date: "2026-03-01", description: "Client Invoice #102", category: "Sales", payIn: 85000, payOut: 0 },
   { date: "2026-03-02", description: "Office Rent", category: "Operations", payIn: 0, payOut: 24000 },
@@ -71,6 +98,11 @@ const defaultRows = [
   { date: "2026-03-05", description: "Ad Campaign", category: "Marketing", payIn: 0, payOut: 9400 },
   { date: "2026-03-06", description: "Project Advance", category: "Sales", payIn: 56000, payOut: 0 },
   { date: "2026-03-06", description: "Utility Bill", category: "Operations", payIn: 0, payOut: 6100 }
+];
+
+const defaultUsers = [
+  { id: "u-1", name: "Amit Kumar", email: "amit@example.com", phone: "9876543210", address: "Delhi", leaveDate: "" },
+  { id: "u-2", name: "Priya Sharma", email: "priya@example.com", phone: "9876500000", address: "Mumbai", leaveDate: "" }
 ];
 
 function normalizeKey(value) {
@@ -110,6 +142,36 @@ function findMatchingKey(row, aliases) {
   return null;
 }
 
+function getUserNameById(id) {
+  const u = users.find((x) => x.id === id);
+  return u ? u.name : "";
+}
+
+function findUserMatch({ name, email, phone }) {
+  const emailLc = (email || "").trim().toLowerCase();
+  const phoneLc = (phone || "").replace(/\D/g, "");
+  const nameLc = (name || "").trim().toLowerCase();
+  let match = null;
+  if (emailLc) match = users.find((u) => (u.email || "").trim().toLowerCase() === emailLc);
+  if (!match && phoneLc) match = users.find((u) => (u.phone || "").replace(/\D/g, "") === phoneLc);
+  if (!match && nameLc) match = users.find((u) => (u.name || "").trim().toLowerCase() === nameLc);
+  return match || null;
+}
+
+function createUser({ name, email, phone, address, leaveDate }) {
+  const u = {
+    id: `u-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    name: name || "Unnamed",
+    email: email || "",
+    phone: phone || "",
+    address: address || "",
+    leaveDate: toIsoDate(leaveDate || "")
+  };
+  users.push(u);
+  saveUsers();
+  return u;
+}
+
 function mapRow(rawRow, index) {
   const dateKey = findMatchingKey(rawRow, candidateKeys.date);
   const descriptionKey = findMatchingKey(rawRow, candidateKeys.description);
@@ -145,12 +207,17 @@ function mapRow(rawRow, index) {
     description: String(rawRow[descriptionKey] || "No Description"),
     category: String(rawRow[categoryKey] || "General"),
     payIn: payInValue,
-    payOut: payOutValue
+    payOut: payOutValue,
+    userId: ""
   };
 }
 
 function saveRows() {
   localStorage.setItem(storageKeys.data, JSON.stringify(allRows));
+}
+
+function saveUsers() {
+  localStorage.setItem(storageKeys.users, JSON.stringify(users));
 }
 
 function loadRows() {
@@ -165,6 +232,19 @@ function loadRows() {
     }
   }
   filteredRows = [...allRows];
+}
+
+function loadUsers() {
+  const data = localStorage.getItem(storageKeys.users);
+  if (!data) {
+    users = [...defaultUsers];
+  } else {
+    try {
+      users = JSON.parse(data);
+    } catch {
+      users = [...defaultUsers];
+    }
+  }
 }
 
 function updateKpiCards(rows) {
@@ -282,7 +362,7 @@ function renderCategories(rows) {
 }
 
 function renderTable(rows) {
-  const columns = ["date", "description", "category", "payIn", "payOut", "net", "balance", "actions"];
+  const columns = ["date", "description", "category", "user", "payIn", "payOut", "net", "balance", "actions"];
   tableHead.innerHTML = `<tr>${columns.map((col) => `<th>${col.toUpperCase()}</th>`).join("")}</tr>`;
   if (!rows.length) {
     tableBody.innerHTML = `<tr><td colspan="${columns.length}">No records found.</td></tr>`;
@@ -298,6 +378,7 @@ function renderTable(rows) {
         <td>${row.date || ""}</td>
         <td>${row.description || ""}</td>
         <td>${row.category || ""}</td>
+        <td>${getUserNameById(row.userId) || ""}</td>
         <td class="${toNumber(row.payIn) > 0 ? "positive" : ""}">${currencyFormatter.format(toNumber(row.payIn))}</td>
         <td class="${toNumber(row.payOut) > 0 ? "negative" : ""}">${currencyFormatter.format(toNumber(row.payOut))}</td>
         <td class="${net >= 0 ? "positive" : "negative"}">${currencyFormatter.format(net)}</td>
@@ -308,10 +389,45 @@ function renderTable(rows) {
   }).join("");
 }
 
+function computeUserNet(userId) {
+  return allRows
+    .filter((r) => r.userId === userId)
+    .reduce((sum, r) => sum + toNumber(r.payIn) - toNumber(r.payOut), 0);
+}
+
+function renderUsersTable() {
+  if (!usersHead || !usersBody) return;
+  const columns = ["name", "email", "phone", "address", "leave", "net", "actions"];
+  usersHead.innerHTML = `<tr>${columns.map((c) => `<th>${c.toUpperCase()}</th>`).join("")}</tr>`;
+  if (!users.length) {
+    usersBody.innerHTML = `<tr><td colspan="${columns.length}">No users yet.</td></tr>`;
+    return;
+  }
+  usersBody.innerHTML = users.map((u) => {
+    const net = computeUserNet(u.id);
+    const c = net >= 0 ? "positive" : "negative";
+    return `
+      <tr data-uid="${u.id}">
+        <td>${u.name || ""}</td>
+        <td>${u.email || ""}</td>
+        <td>${u.phone || ""}</td>
+        <td>${u.address || ""}</td>
+        <td>${u.leaveDate || ""}</td>
+        <td class="${c}">${currencyFormatter.format(net)}</td>
+        <td>
+          <button class="outline-btn edit-user-btn" data-id="${u.id}">Edit</button>
+          <button class="danger-btn del-user-btn" data-id="${u.id}">Delete</button>
+        </td>
+      </tr>
+    `;
+  }).join("");
+}
+
 function refreshUi() {
   const sorted = [...filteredRows].sort((a, b) => (a.date || "").localeCompare(b.date || ""));
   renderTable(sorted);
   updateKpiCards(sorted);
+  renderUsersTable();
 }
 
 function processWorkbook(file, binaryData) {
@@ -320,12 +436,33 @@ function processWorkbook(file, binaryData) {
   for (const sheetName of workbook.SheetNames) {
     const worksheet = workbook.Sheets[sheetName];
     const jsonRows = XLSX.utils.sheet_to_json(worksheet, { defval: "" });
-    jsonRows.forEach((rawRow, index) => parsedRows.push(mapRow(rawRow, index)));
+    jsonRows.forEach((rawRow, index) => {
+      const tx = mapRow(rawRow, index);
+      const nameKey = findMatchingKey(rawRow, candidateUserKeys.name) || "";
+      const emailKey = findMatchingKey(rawRow, candidateUserKeys.email) || "";
+      const phoneKey = findMatchingKey(rawRow, candidateUserKeys.phone) || "";
+      const addressKey = findMatchingKey(rawRow, candidateUserKeys.address) || "";
+      const leaveKey = findMatchingKey(rawRow, candidateUserKeys.leaveDate) || "";
+      const userPayload = {
+        name: String(rawRow[nameKey] || ""),
+        email: String(rawRow[emailKey] || ""),
+        phone: String(rawRow[phoneKey] || ""),
+        address: String(rawRow[addressKey] || ""),
+        leaveDate: String(rawRow[leaveKey] || "")
+      };
+      let u = findUserMatch(userPayload);
+      if (!u && (userPayload.name || userPayload.email || userPayload.phone)) {
+        u = createUser(userPayload);
+      }
+      tx.userId = u ? u.id : "";
+      parsedRows.push(tx);
+    });
   }
   if (parsedRows.length) {
     allRows = [...allRows, ...parsedRows];
     filteredRows = [...allRows];
     saveRows();
+    refreshUserSelects();
     refreshUi();
   }
   return `${file.name}: ${parsedRows.length} rows imported`;
@@ -399,6 +536,64 @@ function exportXlsx() {
   link.click();
 }
 
+function exportXlsx() {
+  if (!allRows.length) {
+    window.alert("No data to export.");
+    return;
+  }
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.json_to_sheet(allRows);
+  XLSX.utils.book_append_sheet(wb, ws, "Transactions");
+  const wbout = XLSX.write(wb, { bookType: "xlsx", type: "array" });
+  const blob = new Blob([wbout], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = "accounting-data.xlsx";
+  link.click();
+}
+
+function exportUsersCsv() {
+  if (!users.length) {
+    window.alert("No users to export.");
+    return;
+  }
+  const worksheet = XLSX.utils.json_to_sheet(users);
+  const csv = XLSX.utils.sheet_to_csv(worksheet);
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = "users.csv";
+  link.click();
+}
+
+function exportUsersJson() {
+  if (!users.length) {
+    window.alert("No users to export.");
+    return;
+  }
+  const blob = new Blob([JSON.stringify(users, null, 2)], { type: "application/json" });
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = "users.json";
+  link.click();
+}
+
+function exportUsersXlsx() {
+  if (!users.length) {
+    window.alert("No users to export.");
+    return;
+  }
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.json_to_sheet(users);
+  XLSX.utils.book_append_sheet(wb, ws, "Users");
+  const wbout = XLSX.write(wb, { bookType: "xlsx", type: "array" });
+  const blob = new Blob([wbout], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = "users.xlsx";
+  link.click();
+}
+
 function applySearch(searchText) {
   const query = normalizeKey(searchText);
   const base = applyFilters([...allRows]);
@@ -416,6 +611,7 @@ function applyFilters(rows) {
     if (from && d && d < from) return false;
     if (to && d && d > to) return false;
     if (filters.category && r.category !== filters.category) return false;
+    if (filters.userId && r.userId !== filters.userId) return false;
     return true;
   });
 }
@@ -427,6 +623,23 @@ function refreshCategoriesSelect() {
   categorySelect.innerHTML = `<option value="">All</option>` + cats.map((c) => `<option value="${c}">${c}</option>`).join("");
   if ([...categorySelect.options].some((o) => o.value === current)) {
     categorySelect.value = current;
+  }
+}
+
+function refreshUserSelects() {
+  if (userSelect) {
+    const current = userSelect.value;
+    const opts = [`<option value="">All</option>`]
+      .concat(users.map((u) => `<option value="${u.id}">${u.name}</option>`));
+    userSelect.innerHTML = opts.join("");
+    if ([...userSelect.options].some((o) => o.value === current)) userSelect.value = current;
+  }
+  if (txUser) {
+    const currentTx = txUser.value;
+    const optsTx = [`<option value="">Unassigned</option>`]
+      .concat(users.map((u) => `<option value="${u.id}">${u.name}</option>`));
+    txUser.innerHTML = optsTx.join("");
+    if ([...txUser.options].some((o) => o.value === currentTx)) txUser.value = currentTx;
   }
 }
 
@@ -502,6 +715,7 @@ function registerEvents() {
     filteredRows = [...allRows];
     saveRows();
     refreshCategoriesSelect();
+    refreshUserSelects();
     refreshUi();
   });
   clearDataBtn.addEventListener("click", () => {
@@ -509,6 +723,7 @@ function registerEvents() {
     filteredRows = [];
     saveRows();
     refreshCategoriesSelect();
+    refreshUserSelects();
     refreshUi();
   });
   exportXlsxBtn.addEventListener("click", exportXlsx);
@@ -519,6 +734,8 @@ function registerEvents() {
     txDate.value = new Date().toISOString().slice(0, 10);
     txDesc.value = "";
     txCat.value = "";
+    refreshUserSelects();
+    txUser.value = "";
     txIn.value = "";
     txOut.value = "";
     txModal.classList.remove("hidden");
@@ -531,12 +748,14 @@ function registerEvents() {
       date: toIsoDate(txDate.value || new Date()),
       description: txDesc.value || "No Description",
       category: txCat.value || "General",
+      userId: txUser.value || "",
       payIn: toNumber(txIn.value),
       payOut: toNumber(txOut.value)
     };
     allRows.push(row);
     saveRows();
     refreshCategoriesSelect();
+    refreshUserSelects();
     filteredRows = applyFilters(allRows);
     refreshUi();
     txModal.classList.add("hidden");
@@ -567,18 +786,92 @@ function registerEvents() {
     filteredRows = applyFilters(allRows);
     refreshUi();
   });
+  if (userSelect) {
+    userSelect.addEventListener("change", () => {
+      filters.userId = userSelect.value || "";
+      filteredRows = applyFilters(allRows);
+      refreshUi();
+    });
+  }
   clearFiltersBtn.addEventListener("click", () => {
-    filters = { from: null, to: null, category: "" };
+    filters = { from: null, to: null, category: "", userId: "" };
     fromDateInput.value = "";
     toDateInput.value = "";
     categorySelect.value = "";
+    if (userSelect) userSelect.value = "";
     filteredRows = [...allRows];
     refreshUi();
   });
+  if (addUserBtn) {
+    addUserBtn.addEventListener("click", () => {
+      editingUserId = null;
+      userNameInput.value = "";
+      userEmailInput.value = "";
+      userPhoneInput.value = "";
+      userAddressInput.value = "";
+      userLeaveDateInput.value = "";
+      userModal.classList.remove("hidden");
+    });
+  }
+  if (closeUserBtn) closeUserBtn.addEventListener("click", () => userModal.classList.add("hidden"));
+  if (userForm) {
+    userForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const payload = {
+        name: userNameInput.value,
+        email: userEmailInput.value,
+        phone: userPhoneInput.value,
+        address: userAddressInput.value,
+        leaveDate: userLeaveDateInput.value
+      };
+      if (editingUserId) {
+        users = users.map((u) => u.id === editingUserId ? { ...u, ...payload, leaveDate: toIsoDate(payload.leaveDate) } : u);
+      } else {
+        createUser(payload);
+      }
+      saveUsers();
+      refreshUserSelects();
+      renderUsersTable();
+      userModal.classList.add("hidden");
+    });
+  }
+  if (usersBody) {
+    usersBody.addEventListener("click", (e) => {
+      const t = e.target;
+      if (t && t.classList.contains("edit-user-btn")) {
+        const id = t.getAttribute("data-id");
+        const u = users.find((x) => x.id === id);
+        if (!u) return;
+        editingUserId = id;
+        userNameInput.value = u.name || "";
+        userEmailInput.value = u.email || "";
+        userPhoneInput.value = u.phone || "";
+        userAddressInput.value = u.address || "";
+        userLeaveDateInput.value = u.leaveDate || "";
+        userModal.classList.remove("hidden");
+      }
+      if (t && t.classList.contains("del-user-btn")) {
+        const id = t.getAttribute("data-id");
+        const ok = window.confirm("Delete user and all their transactions?");
+        if (!ok) return;
+        users = users.filter((u) => u.id !== id);
+        allRows = allRows.filter((r) => r.userId !== id);
+        saveUsers();
+        saveRows();
+        refreshUserSelects();
+        filteredRows = applyFilters(allRows);
+        refreshUi();
+      }
+    });
+  }
+  if (exportUsersCsvBtn) exportUsersCsvBtn.addEventListener("click", exportUsersCsv);
+  if (exportUsersJsonBtn) exportUsersJsonBtn.addEventListener("click", exportUsersJson);
+  if (exportUsersXlsxBtn) exportUsersXlsxBtn.addEventListener("click", exportUsersXlsx);
 }
 
 function bootstrap() {
   registerEvents();
+  loadUsers();
   const session = localStorage.getItem(storageKeys.session);
   if (session === "active") {
     showDashboard();
@@ -586,6 +879,8 @@ function bootstrap() {
     showAuth();
   }
   refreshCategoriesSelect();
+  refreshUserSelects();
+  renderUsersTable();
 }
 
 bootstrap();

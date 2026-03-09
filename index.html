@@ -88,6 +88,12 @@
               <option value="">All</option>
             </select>
           </div>
+          <div>
+            <label>User</label>
+            <select id="userSelect">
+              <option value="">All</option>
+            </select>
+          </div>
           <div class="filter-actions">
             <button id="clearFiltersBtn" class="outline-btn">Clear Filters</button>
           </div>
@@ -139,6 +145,24 @@
         </article>
       </section>
 
+      <section class="panel glass">
+        <div class="table-head">
+          <h3>Users</h3>
+          <div>
+            <button id="addUserBtn" class="primary-btn">Add User</button>
+            <button id="exportUsersXlsxBtn" class="outline-btn">Export Users XLSX</button>
+            <button id="exportUsersCsvBtn" class="outline-btn">Export Users CSV</button>
+            <button id="exportUsersJsonBtn" class="outline-btn">Export Users JSON</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table id="usersTable">
+            <thead id="usersHead"></thead>
+            <tbody id="usersBody"></tbody>
+          </table>
+        </div>
+      </section>
+
       <section class="table-panel glass">
         <div class="table-head">
           <h3>Imported Transactions</h3>
@@ -168,11 +192,37 @@
         <input type="text" id="txDesc" placeholder="Description" required>
         <label>Category</label>
         <input type="text" id="txCat" placeholder="Category" required>
+        <label>User</label>
+        <select id="txUser">
+          <option value="">Unassigned</option>
+        </select>
         <label>Pay In</label>
         <input type="number" id="txIn" step="0.01" min="0" placeholder="0.00">
         <label>Pay Out</label>
         <input type="number" id="txOut" step="0.01" min="0" placeholder="0.00">
         <button type="submit" class="primary-btn">Save</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="userModal" class="modal hidden">
+    <div class="modal-content glass">
+      <div class="modal-head">
+        <h3>User</h3>
+        <button id="closeUserBtn" class="outline-btn">Close</button>
+      </div>
+      <form id="userForm" class="form-grid">
+        <label>Name</label>
+        <input type="text" id="userName" required>
+        <label>Email</label>
+        <input type="email" id="userEmail" placeholder="optional">
+        <label>Phone</label>
+        <input type="tel" id="userPhone" placeholder="optional">
+        <label>Address</label>
+        <input type="text" id="userAddress" placeholder="optional">
+        <label>Date of Leave</label>
+        <input type="date" id="userLeaveDate">
+        <button type="submit" class="primary-btn">Save User</button>
       </form>
     </div>
   </div>
