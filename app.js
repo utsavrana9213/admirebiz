@@ -8,6 +8,7 @@ const logoutBtn = document.getElementById("logoutBtn");
 const fileInput = document.getElementById("fileInput");
 const sampleDataBtn = document.getElementById("sampleDataBtn");
 const clearDataBtn = document.getElementById("clearDataBtn");
+const exportXlsxBtn = document.getElementById("exportXlsxBtn");
 const exportCsvBtn = document.getElementById("exportCsvBtn");
 const exportJsonBtn = document.getElementById("exportJsonBtn");
 const searchInput = document.getElementById("searchInput");
@@ -18,10 +19,27 @@ const totalIn = document.getElementById("totalIn");
 const totalOut = document.getElementById("totalOut");
 const netFlow = document.getElementById("netFlow");
 const insightsList = document.getElementById("insightsList");
+const categoryList = document.getElementById("categoryList");
+const monthlyChartCanvas = document.getElementById("monthlyChart");
+const addTxBtn = document.getElementById("addTxBtn");
+const txModal = document.getElementById("txModal");
+const closeTxBtn = document.getElementById("closeTxBtn");
+const txForm = document.getElementById("txForm");
+const txDate = document.getElementById("txDate");
+const txDesc = document.getElementById("txDesc");
+const txCat = document.getElementById("txCat");
+const txIn = document.getElementById("txIn");
+const txOut = document.getElementById("txOut");
+const fromDateInput = document.getElementById("fromDateInput");
+const toDateInput = document.getElementById("toDateInput");
+const categorySelect = document.getElementById("categorySelect");
+const clearFiltersBtn = document.getElementById("clearFiltersBtn");
 
 let allRows = [];
 let filteredRows = [];
 let flowChart = null;
+let monthlyChart = null;
+let filters = { from: null, to: null, category: "" };
 
 const storageKeys = {
   user: "admirebiz-user",
@@ -71,6 +89,16 @@ function toNumber(value) {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
+function toIsoDate(d) {
+  if (!d) return "";
+  if (d instanceof Date) return d.toISOString().slice(0, 10);
+  const s = String(d);
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  const dt = new Date(s);
+  if (!isNaN(dt)) return dt.toISOString().slice(0, 10);
+  return "";
+}
+
 function findMatchingKey(row, aliases) {
   const entries = Object.keys(row || {});
   for (const key of entries) {
@@ -113,7 +141,7 @@ function mapRow(rawRow, index) {
 
   return {
     id: `row-${Date.now()}-${index}-${Math.random().toString(36).slice(2, 7)}`,
-    date: String(rawRow[dateKey] || "").slice(0, 20) || new Date().toISOString().split("T")[0],
+    date: toIsoDate(rawRow[dateKey] || new Date()),
     description: String(rawRow[descriptionKey] || "No Description"),
     category: String(rawRow[categoryKey] || "General"),
     payIn: payInValue,
@@ -150,6 +178,8 @@ function updateKpiCards(rows) {
   netFlow.style.color = netValue >= 0 ? "#4ee4a4" : "#ff7272";
   renderChart(totalInValue, totalOutValue);
   renderInsights(rows, totalInValue, totalOutValue, netValue);
+  renderMonthly(rows);
+  renderCategories(rows);
 }
 
 function renderChart(inValue, outValue) {
@@ -196,31 +226,92 @@ function renderInsights(rows, inValue, outValue, netValue) {
   `;
 }
 
-function renderTable(rows) {
-  const columns = ["date", "description", "category", "payIn", "payOut", "net"];
-  tableHead.innerHTML = `<tr>${columns.map((col) => `<th>${col.toUpperCase()}</th>`).join("")}</tr>`;
+function renderMonthly(rows) {
+  if (!monthlyChartCanvas) return;
+  const groups = {};
+  for (const r of rows) {
+    const key = (r.date || "").slice(0, 7) || "";
+    if (!key) continue;
+    if (!groups[key]) groups[key] = { in: 0, out: 0 };
+    groups[key].in += toNumber(r.payIn);
+    groups[key].out += toNumber(r.payOut);
+  }
+  const months = Object.keys(groups).sort();
+  const inData = months.map((m) => groups[m].in);
+  const outData = months.map((m) => groups[m].out);
+  if (monthlyChart) monthlyChart.destroy();
+  const ctx = monthlyChartCanvas.getContext("2d");
+  monthlyChart = new Chart(ctx, {
+    type: "bar",
+    data: {
+      labels: months,
+      datasets: [
+        { label: "Pay In", data: inData, backgroundColor: "#4ee4a4" },
+        { label: "Pay Out", data: outData, backgroundColor: "#ff7272" }
+      ]
+    },
+    options: {
+      plugins: {
+        legend: { labels: { color: "#eef3ff" } }
+      },
+      scales: {
+        x: { ticks: { color: "#eef3ff" } },
+        y: { ticks: { color: "#eef3ff" } }
+      }
+    }
+  });
+}
+
+function renderCategories(rows) {
+  if (!categoryList) return;
   if (!rows.length) {
-    tableBody.innerHTML = `<tr><td colspan="6">No records found.</td></tr>`;
+    categoryList.innerHTML = "<li>No categories yet.</li>";
     return;
   }
+  const map = {};
+  for (const r of rows) {
+    const k = r.category || "General";
+    if (!map[k]) map[k] = { in: 0, out: 0 };
+    map[k].in += toNumber(r.payIn);
+    map[k].out += toNumber(r.payOut);
+  }
+  const items = Object.entries(map).map(([k, v]) => ({ k, net: v.in - v.out, in: v.in, out: v.out }));
+  items.sort((a, b) => Math.abs(b.net) - Math.abs(a.net));
+  const top = items.slice(0, 8).map((it) => `<li>${it.k}: ${currencyFormatter.format(it.net)} (in ${currencyFormatter.format(it.in)}, out ${currencyFormatter.format(it.out)})</li>`).join("");
+  categoryList.innerHTML = top || "<li>No categories yet.</li>";
+}
+
+function renderTable(rows) {
+  const columns = ["date", "description", "category", "payIn", "payOut", "net", "balance", "actions"];
+  tableHead.innerHTML = `<tr>${columns.map((col) => `<th>${col.toUpperCase()}</th>`).join("")}</tr>`;
+  if (!rows.length) {
+    tableBody.innerHTML = `<tr><td colspan="${columns.length}">No records found.</td></tr>`;
+    return;
+  }
+  let running = 0;
   tableBody.innerHTML = rows.map((row) => {
     const net = toNumber(row.payIn) - toNumber(row.payOut);
+    running += net;
+    const balanceClass = running >= 0 ? "positive" : "negative";
     return `
-      <tr>
+      <tr data-id="${row.id}">
         <td>${row.date || ""}</td>
         <td>${row.description || ""}</td>
         <td>${row.category || ""}</td>
         <td class="${toNumber(row.payIn) > 0 ? "positive" : ""}">${currencyFormatter.format(toNumber(row.payIn))}</td>
         <td class="${toNumber(row.payOut) > 0 ? "negative" : ""}">${currencyFormatter.format(toNumber(row.payOut))}</td>
         <td class="${net >= 0 ? "positive" : "negative"}">${currencyFormatter.format(net)}</td>
+        <td class="${balanceClass}">${currencyFormatter.format(running)}</td>
+        <td><button class="danger-btn del-btn" data-id="${row.id}">Delete</button></td>
       </tr>
     `;
   }).join("");
 }
 
 function refreshUi() {
-  renderTable(filteredRows);
-  updateKpiCards(filteredRows);
+  const sorted = [...filteredRows].sort((a, b) => (a.date || "").localeCompare(b.date || ""));
+  renderTable(sorted);
+  updateKpiCards(sorted);
 }
 
 function processWorkbook(file, binaryData) {
@@ -292,12 +383,51 @@ function exportJson() {
   link.click();
 }
 
+function exportXlsx() {
+  if (!allRows.length) {
+    window.alert("No data to export.");
+    return;
+  }
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.json_to_sheet(allRows);
+  XLSX.utils.book_append_sheet(wb, ws, "Transactions");
+  const wbout = XLSX.write(wb, { bookType: "xlsx", type: "array" });
+  const blob = new Blob([wbout], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = "accounting-data.xlsx";
+  link.click();
+}
+
 function applySearch(searchText) {
   const query = normalizeKey(searchText);
+  const base = applyFilters([...allRows]);
   filteredRows = !query
-    ? [...allRows]
-    : allRows.filter((row) => normalizeKey(JSON.stringify(row)).includes(query));
+    ? base
+    : base.filter((row) => normalizeKey(JSON.stringify(row)).includes(query));
   refreshUi();
+}
+
+function applyFilters(rows) {
+  const from = filters.from ? new Date(filters.from) : null;
+  const to = filters.to ? new Date(filters.to) : null;
+  return rows.filter((r) => {
+    const d = r.date ? new Date(r.date) : null;
+    if (from && d && d < from) return false;
+    if (to && d && d > to) return false;
+    if (filters.category && r.category !== filters.category) return false;
+    return true;
+  });
+}
+
+function refreshCategoriesSelect() {
+  if (!categorySelect) return;
+  const cats = Array.from(new Set(allRows.map((r) => r.category || "General"))).sort();
+  const current = categorySelect.value;
+  categorySelect.innerHTML = `<option value="">All</option>` + cats.map((c) => `<option value="${c}">${c}</option>`).join("");
+  if ([...categorySelect.options].some((o) => o.value === current)) {
+    categorySelect.value = current;
+  }
 }
 
 function setAuthMode(mode) {
@@ -371,17 +501,80 @@ function registerEvents() {
     allRows = [...defaultRows];
     filteredRows = [...allRows];
     saveRows();
+    refreshCategoriesSelect();
     refreshUi();
   });
   clearDataBtn.addEventListener("click", () => {
     allRows = [];
     filteredRows = [];
     saveRows();
+    refreshCategoriesSelect();
     refreshUi();
   });
+  exportXlsxBtn.addEventListener("click", exportXlsx);
   exportCsvBtn.addEventListener("click", exportCsv);
   exportJsonBtn.addEventListener("click", exportJson);
   searchInput.addEventListener("input", (event) => applySearch(event.target.value));
+  addTxBtn.addEventListener("click", () => {
+    txDate.value = new Date().toISOString().slice(0, 10);
+    txDesc.value = "";
+    txCat.value = "";
+    txIn.value = "";
+    txOut.value = "";
+    txModal.classList.remove("hidden");
+  });
+  closeTxBtn.addEventListener("click", () => txModal.classList.add("hidden"));
+  txForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const row = {
+      id: `row-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      date: toIsoDate(txDate.value || new Date()),
+      description: txDesc.value || "No Description",
+      category: txCat.value || "General",
+      payIn: toNumber(txIn.value),
+      payOut: toNumber(txOut.value)
+    };
+    allRows.push(row);
+    saveRows();
+    refreshCategoriesSelect();
+    filteredRows = applyFilters(allRows);
+    refreshUi();
+    txModal.classList.add("hidden");
+  });
+  tableBody.addEventListener("click", (e) => {
+    const t = e.target;
+    if (t && t.classList.contains("del-btn")) {
+      const id = t.getAttribute("data-id");
+      allRows = allRows.filter((r) => r.id !== id);
+      saveRows();
+      refreshCategoriesSelect();
+      filteredRows = applyFilters(allRows);
+      refreshUi();
+    }
+  });
+  fromDateInput.addEventListener("change", () => {
+    filters.from = fromDateInput.value || null;
+    filteredRows = applyFilters(allRows);
+    refreshUi();
+  });
+  toDateInput.addEventListener("change", () => {
+    filters.to = toDateInput.value || null;
+    filteredRows = applyFilters(allRows);
+    refreshUi();
+  });
+  categorySelect.addEventListener("change", () => {
+    filters.category = categorySelect.value || "";
+    filteredRows = applyFilters(allRows);
+    refreshUi();
+  });
+  clearFiltersBtn.addEventListener("click", () => {
+    filters = { from: null, to: null, category: "" };
+    fromDateInput.value = "";
+    toDateInput.value = "";
+    categorySelect.value = "";
+    filteredRows = [...allRows];
+    refreshUi();
+  });
 }
 
 function bootstrap() {
@@ -392,6 +585,7 @@ function bootstrap() {
   } else {
     showAuth();
   }
+  refreshCategoriesSelect();
 }
 
 bootstrap();

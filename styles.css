@@ -162,6 +162,22 @@ input {
   padding: 18px;
 }
 
+.filters {
+  padding: 18px;
+}
+
+.filter-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  align-items: end;
+}
+
+.filter-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
 .topbar {
   display: flex;
   justify-content: space-between;
@@ -210,6 +226,12 @@ input {
 }
 
 .split-grid {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr;
+  gap: 14px;
+}
+
+.trend-grid {
   display: grid;
   grid-template-columns: 1.5fr 1fr;
   gap: 14px;
@@ -281,14 +303,55 @@ td.negative {
   display: none !important;
 }
 
+.modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+  display: grid;
+  place-items: center;
+  z-index: 100;
+}
+
+.modal-content {
+  width: min(560px, 90vw);
+  padding: 16px;
+}
+
+.modal-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.danger-btn {
+  border: 1px solid var(--danger);
+  color: var(--danger);
+  background: transparent;
+  border-radius: 10px;
+  padding: 6px 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
 @media (max-width: 1024px) {
   .auth-layout,
-  .split-grid {
+  .split-grid,
+  .trend-grid {
     grid-template-columns: 1fr;
   }
 
   .kpi-grid {
     grid-template-columns: repeat(2, 1fr);
+  }
+  .filter-grid {
+    grid-template-columns: 1fr 1fr;
   }
 }
 
@@ -301,5 +364,8 @@ td.negative {
   .table-head {
     flex-direction: column;
     align-items: stretch;
+  }
+  .filter-grid {
+    grid-template-columns: 1fr;
   }
 }

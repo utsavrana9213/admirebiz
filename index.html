@@ -66,8 +66,31 @@
           <input id="fileInput" type="file" accept=".xlsx,.xls,.csv" multiple>
           <button id="sampleDataBtn" class="outline-btn">Load Sample</button>
           <button id="clearDataBtn" class="outline-btn">Clear</button>
+          <button id="exportXlsxBtn" class="primary-btn">Export XLSX</button>
           <button id="exportCsvBtn" class="primary-btn">Export CSV</button>
           <button id="exportJsonBtn" class="primary-btn">Export JSON</button>
+        </div>
+      </section>
+
+      <section class="filters glass">
+        <div class="filter-grid">
+          <div>
+            <label>From</label>
+            <input id="fromDateInput" type="date">
+          </div>
+          <div>
+            <label>To</label>
+            <input id="toDateInput" type="date">
+          </div>
+          <div>
+            <label>Category</label>
+            <select id="categorySelect">
+              <option value="">All</option>
+            </select>
+          </div>
+          <div class="filter-actions">
+            <button id="clearFiltersBtn" class="outline-btn">Clear Filters</button>
+          </div>
         </div>
       </section>
 
@@ -103,9 +126,23 @@
         </article>
       </section>
 
+      <section class="trend-grid">
+        <article class="panel glass">
+          <h3>Monthly Trends</h3>
+          <canvas id="monthlyChart" height="160"></canvas>
+        </article>
+        <article class="panel glass">
+          <h3>By Category</h3>
+          <ul id="categoryList" class="insights">
+            <li>No categories yet.</li>
+          </ul>
+        </article>
+      </section>
+
       <section class="table-panel glass">
         <div class="table-head">
           <h3>Imported Transactions</h3>
+          <button id="addTxBtn" class="primary-btn">Add Transaction</button>
           <input id="searchInput" type="text" placeholder="Search in imported data...">
         </div>
         <div class="table-wrap">
@@ -117,6 +154,28 @@
       </section>
     </section>
   </main>
+
+  <div id="txModal" class="modal hidden">
+    <div class="modal-content glass">
+      <div class="modal-head">
+        <h3>Add Transaction</h3>
+        <button id="closeTxBtn" class="outline-btn">Close</button>
+      </div>
+      <form id="txForm" class="form-grid">
+        <label>Date</label>
+        <input type="date" id="txDate" required>
+        <label>Description</label>
+        <input type="text" id="txDesc" placeholder="Description" required>
+        <label>Category</label>
+        <input type="text" id="txCat" placeholder="Category" required>
+        <label>Pay In</label>
+        <input type="number" id="txIn" step="0.01" min="0" placeholder="0.00">
+        <label>Pay Out</label>
+        <input type="number" id="txOut" step="0.01" min="0" placeholder="0.00">
+        <button type="submit" class="primary-btn">Save</button>
+      </form>
+    </div>
+  </div>
 
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
